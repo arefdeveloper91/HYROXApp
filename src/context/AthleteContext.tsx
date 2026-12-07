@@ -33,6 +33,19 @@ const AthleteContext = createContext<AthleteContextData>(
   {} as AthleteContextData
 );
 
+function getAthleteFallback(session: Session): Athlete {
+  const metadata = session.user.user_metadata ?? {};
+  const email = session.user.email ?? '';
+
+  return {
+    name: metadata.name || email.split('@')[0] || 'ATHLETE',
+    email,
+    weight: metadata.weight ?? '',
+    height: metadata.height ?? '',
+    category: metadata.category ?? 'OPEN',
+  };
+}
+
 export function AthleteProvider({
   children,
 }: {
@@ -42,11 +55,19 @@ export function AthleteProvider({
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
 
-  // Recuperar sessão e acompanhar autenticação
+  // Recupera a sessão e acompanha login/logout
   useEffect(() => {
     let mounted = true;
 
-    async function loadSession() {
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, newSession) => {
+      if (mounted) {
+        setSession(newSession);
+      }
+    });
+
+    async function loadInitialSession() {
       try {
         const { data, error } = await supabase.auth.getSession();
 
@@ -61,20 +82,14 @@ export function AthleteProvider({
         console.error('Session loading error:', error);
 
         if (mounted) {
+          setSession(null);
+          setAthlete(null);
           setLoading(false);
         }
       }
     }
 
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, newSession) => {
-      if (mounted) {
-        setSession(newSession);
-      }
-    });
-
-    loadSession();
+    loadInitialSession();
 
     return () => {
       mounted = false;
@@ -82,7 +97,7 @@ export function AthleteProvider({
     };
   }, []);
 
-  // Carregar perfil do atleta autenticado
+  // Carrega o perfil do atleta quando existe uma sessão
   useEffect(() => {
     let mounted = true;
 
@@ -93,6 +108,11 @@ export function AthleteProvider({
         return;
       }
 
+      // A sessão já está autenticada.
+      // Usa os dados da conta enquanto tenta buscar o perfil.
+      const fallbackAthlete = getAthleteFallback(session);
+
+      setAthlete(fallbackAthlete);
       setLoading(true);
 
       try {
@@ -110,28 +130,24 @@ export function AthleteProvider({
 
         if (data) {
           setAthlete({
-            name: data.name ?? '',
-            email: data.email ?? session.user.email ?? '',
-            weight: data.weight ?? '',
-            height: data.height ?? '',
-            category: data.category ?? 'OPEN',
+            name: data.name || fallbackAthlete.name,
+            email: data.email || fallbackAthlete.email,
+            weight: data.weight || fallbackAthlete.weight,
+            height: data.height || fallbackAthlete.height,
+            category: data.category || fallbackAthlete.category,
           });
         } else {
-          const metadata = session.user.user_metadata ?? {};
-
-          setAthlete({
-            name: metadata.name ?? '',
-            email: session.user.email ?? '',
-            weight: metadata.weight ?? '',
-            height: metadata.height ?? '',
-            category: metadata.category ?? 'OPEN',
-          });
+          // Usuário criado diretamente no painel do Supabase
+          // pode ainda não ter uma linha na tabela profiles.
+          setAthlete(fallbackAthlete);
         }
       } catch (error) {
-        console.error('Error loading athlete:', error);
+        console.error('Error loading athlete profile:', error);
 
+        // Não bloqueia o Dashboard se a autenticação funcionou,
+        // mas a tabela profiles não respondeu.
         if (mounted) {
-          setAthlete(null);
+          setAthlete(fallbackAthlete);
         }
       } finally {
         if (mounted) {
@@ -147,13 +163,13 @@ export function AthleteProvider({
     };
   }, [session]);
 
-  // Cadastro real pelo Supabase
+  // Cadastro de atleta pelo Supabase Auth
   async function registerAthlete(
     data: Athlete,
     password: string
-  ) {
+  ): Promise<{ needsEmailConfirmation: boolean }> {
     const { data: result, error } = await supabase.auth.signUp({
-      email: data.email,
+      email: data.email.trim().toLowerCase(),
       password,
       options: {
         data: {
@@ -174,6 +190,7 @@ export function AthleteProvider({
     }
 
     if (result.session) {
+      setSession(result.session);
       setAthlete(data);
     }
 
@@ -182,7 +199,7 @@ export function AthleteProvider({
     };
   }
 
-  // Encerrar sessão
+  // Encerrar sessão do usuário
   async function clearAthlete() {
     const { error } = await supabase.auth.signOut();
 
@@ -190,6 +207,7 @@ export function AthleteProvider({
       throw error;
     }
 
+    setSession(null);
     setAthlete(null);
   }
 

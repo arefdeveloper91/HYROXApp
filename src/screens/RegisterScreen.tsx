@@ -9,6 +9,7 @@ import {
   StyleSheet,
   ScrollView,
   Alert,
+  Platform,
 } from 'react-native';
 
 import { useAthlete } from '../context/AthleteContext';
@@ -24,6 +25,14 @@ export default function RegisterScreen({ navigation }: any) {
   const [category, setCategory] = useState('OPEN');
   const [saving, setSaving] = useState(false);
 
+  function showMessage(title: string, message: string) {
+    if (Platform.OS === 'web') {
+      window.alert(`${title}\n\n${message}`);
+    } else {
+      Alert.alert(title, message);
+    }
+  }
+
   async function handleRegister() {
     if (
       !name.trim() ||
@@ -32,26 +41,17 @@ export default function RegisterScreen({ navigation }: any) {
       !weight.trim() ||
       !height.trim()
     ) {
-      Alert.alert(
-        'Missing information',
-        'Please fill in all fields.'
-      );
+      showMessage('Missing information', 'Please fill in all fields.');
       return;
     }
 
     if (!email.includes('@')) {
-      Alert.alert(
-        'Invalid email',
-        'Please enter a valid email address.'
-      );
+      showMessage('Invalid email', 'Please enter a valid email address.');
       return;
     }
 
     if (password.length < 6) {
-      Alert.alert(
-        'Weak password',
-        'Password must have at least 6 characters.'
-      );
+      showMessage('Weak password', 'Password must have at least 6 characters.');
       return;
     }
 
@@ -63,10 +63,7 @@ export default function RegisterScreen({ navigation }: any) {
       weightNumber <= 0 ||
       weightNumber > 500
     ) {
-      Alert.alert(
-        'Invalid weight',
-        'Enter a valid weight in kg.'
-      );
+      showMessage('Invalid weight', 'Enter a valid weight in kg.');
       return;
     }
 
@@ -75,10 +72,7 @@ export default function RegisterScreen({ navigation }: any) {
       heightNumber <= 0 ||
       heightNumber > 300
     ) {
-      Alert.alert(
-        'Invalid height',
-        'Enter a valid height in cm.'
-      );
+      showMessage('Invalid height', 'Enter a valid height in cm.');
       return;
     }
 
@@ -97,37 +91,29 @@ export default function RegisterScreen({ navigation }: any) {
       );
 
       if (result.needsEmailConfirmation) {
-        Alert.alert(
+        showMessage(
           'Confirm your email',
-          'Your account has been created. Please check your email and confirm your address before logging in.',
-          [
-            {
-              text: 'Continue',
-              onPress: () => navigation.navigate('Login'),
-            },
-          ]
+          'Your account has been created. Check your inbox and confirm your email before logging in.'
         );
 
+        navigation.navigate('Login');
         return;
       }
 
-      Alert.alert(
+      showMessage(
         'Registration complete!',
-        'Your HYROX+ athlete account has been created.',
-        [
-          {
-            text: 'Continue',
-            onPress: () => navigation.navigate('Profile'),
-          },
-        ]
+        'Your HYROX+ athlete account has been created.'
       );
+
+      // O AppNavigator direciona automaticamente para o Dashboard
+      // quando a autenticação é concluída.
+
     } catch (error: any) {
       console.error('Registration error:', error);
 
-      Alert.alert(
+      showMessage(
         'Registration error',
-        error?.message ||
-          'Could not create your account. Please try again.'
+        error?.message || 'Could not create your account. Please try again.'
       );
     } finally {
       setSaving(false);

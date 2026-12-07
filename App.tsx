@@ -7,6 +7,9 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
+  TextInput,
+  Alert,
+  ActivityIndicator,
 } from 'react-native';
 
 import {
@@ -19,6 +22,8 @@ import {
 } from '@react-navigation/native-stack';
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
+
+import { supabase } from './src/lib/supabase';
 
 import { AthleteProvider, useAthlete } from './src/context/AthleteContext';
 import { WorkoutProvider, useWorkout } from './src/context/WorkoutContext';
@@ -52,6 +57,8 @@ interface AthleteGoals {
   targetWeight: string;
   weeklyWorkouts: string;
 }
+
+// DASHBOARD
 
 function HomeScreen({ navigation }: any) {
   const { athlete } = useAthlete();
@@ -97,7 +104,6 @@ function HomeScreen({ navigation }: any) {
     0
   );
 
-  // Weekly workout progress
   const now = new Date();
 
   const weekStart = new Date(now);
@@ -264,14 +270,12 @@ function HomeScreen({ navigation }: any) {
           onPress={() => navigation.navigate('History')}
         >
           <Text style={styles.menuIcon}>◷</Text>
-
           <View style={styles.menuTextContainer}>
             <Text style={styles.menuTitle}>Workout History</Text>
             <Text style={styles.menuDescription}>
               Review your previous training sessions
             </Text>
           </View>
-
           <Text style={styles.menuArrow}>›</Text>
         </TouchableOpacity>
 
@@ -280,7 +284,6 @@ function HomeScreen({ navigation }: any) {
           onPress={() => navigation.navigate('Analytics')}
         >
           <Text style={styles.menuIcon}>▥</Text>
-
           <View style={styles.menuTextContainer}>
             <Text style={styles.menuTitle}>
               Performance Analytics
@@ -289,7 +292,6 @@ function HomeScreen({ navigation }: any) {
               Track your progress and performance
             </Text>
           </View>
-
           <Text style={styles.menuArrow}>›</Text>
         </TouchableOpacity>
 
@@ -298,7 +300,6 @@ function HomeScreen({ navigation }: any) {
           onPress={() => navigation.navigate('Comparison')}
         >
           <Text style={styles.menuIcon}>↗</Text>
-
           <View style={styles.menuTextContainer}>
             <Text style={styles.menuTitle}>
               Workout Comparison
@@ -307,7 +308,6 @@ function HomeScreen({ navigation }: any) {
               Compare your latest training sessions
             </Text>
           </View>
-
           <Text style={styles.menuArrow}>›</Text>
         </TouchableOpacity>
 
@@ -316,14 +316,12 @@ function HomeScreen({ navigation }: any) {
           onPress={() => navigation.navigate('Goals')}
         >
           <Text style={styles.menuIcon}>◎</Text>
-
           <View style={styles.menuTextContainer}>
             <Text style={styles.menuTitle}>Athlete Goals</Text>
             <Text style={styles.menuDescription}>
               Set your personal performance targets
             </Text>
           </View>
-
           <Text style={styles.menuArrow}>›</Text>
         </TouchableOpacity>
 
@@ -332,14 +330,12 @@ function HomeScreen({ navigation }: any) {
           onPress={() => navigation.navigate('Progress')}
         >
           <Text style={styles.menuIcon}>↗</Text>
-
           <View style={styles.menuTextContainer}>
             <Text style={styles.menuTitle}>Athlete Progress</Text>
             <Text style={styles.menuDescription}>
               Track your body weight and progress over time
             </Text>
           </View>
-
           <Text style={styles.menuArrow}>›</Text>
         </TouchableOpacity>
 
@@ -348,14 +344,12 @@ function HomeScreen({ navigation }: any) {
           onPress={() => navigation.navigate('Profile')}
         >
           <Text style={styles.menuIcon}>◉</Text>
-
           <View style={styles.menuTextContainer}>
             <Text style={styles.menuTitle}>Athlete Profile</Text>
             <Text style={styles.menuDescription}>
               Manage your personal information
             </Text>
           </View>
-
           <Text style={styles.menuArrow}>›</Text>
         </TouchableOpacity>
       </View>
@@ -368,7 +362,6 @@ function HomeScreen({ navigation }: any) {
             <Text style={styles.stationNumber}>
               {String(index + 1).padStart(2, '0')}
             </Text>
-
             <Text style={styles.stationName}>{station}</Text>
           </View>
         ))}
@@ -381,9 +374,51 @@ function HomeScreen({ navigation }: any) {
   );
 }
 
+// LOGIN REAL COM SUPABASE
+
 function LoginScreen({ navigation }: any) {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  async function handleLogin() {
+    if (!email.trim() || !password) {
+      Alert.alert(
+        'Missing information',
+        'Enter your email and password.'
+      );
+      return;
+    }
+
+    setSaving(true);
+
+    try {
+      const { error } = await supabase.auth.signInWithPassword({
+        email: email.trim().toLowerCase(),
+        password,
+      });
+
+      if (error) {
+        throw error;
+      }
+
+      // AthleteContext acompanha a sessão e libera o Dashboard.
+    } catch (error: any) {
+      Alert.alert(
+        'Login failed',
+        error?.message || 'Could not sign in. Please try again.'
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
-    <View style={styles.loginContainer}>
+    <ScrollView
+      style={styles.loginContainer}
+      contentContainerStyle={styles.loginContent}
+      keyboardShouldPersistTaps="handled"
+    >
       <Text style={styles.logo}>
         HYROX<Text style={styles.logoPlus}>+</Text>
       </Text>
@@ -391,35 +426,92 @@ function LoginScreen({ navigation }: any) {
       <Text style={styles.loginTitle}>ATHLETE ACCESS</Text>
 
       <Text style={styles.loginDescription}>
-        Create your athlete profile to get started.
+        Sign in to access your HYROX+ performance dashboard.
       </Text>
 
+      <Text style={styles.loginLabel}>EMAIL</Text>
+      <TextInput
+        style={styles.loginInput}
+        placeholder="your@email.com"
+        placeholderTextColor="#777783"
+        value={email}
+        onChangeText={setEmail}
+        keyboardType="email-address"
+        autoCapitalize="none"
+        autoCorrect={false}
+      />
+
+      <Text style={styles.loginLabel}>PASSWORD</Text>
+      <TextInput
+        style={styles.loginInput}
+        placeholder="Your password"
+        placeholderTextColor="#777783"
+        value={password}
+        onChangeText={setPassword}
+        secureTextEntry
+        autoCapitalize="none"
+      />
+
       <TouchableOpacity
-        style={styles.primaryButton}
-        onPress={() => navigation.navigate('Register')}
+        style={[
+          styles.primaryButton,
+          saving && styles.disabledButton,
+        ]}
+        onPress={handleLogin}
+        disabled={saving}
       >
         <Text style={styles.primaryButtonText}>
-          CREATE ACCOUNT
+          {saving ? 'SIGNING IN...' : 'LOGIN'}
         </Text>
       </TouchableOpacity>
 
       <TouchableOpacity
         style={styles.secondaryButton}
-        onPress={() => navigation.navigate('Home')}
+        onPress={() => navigation.navigate('Register')}
       >
         <Text style={styles.secondaryButtonText}>
-          BACK TO DASHBOARD
+          CREATE NEW ACCOUNT
         </Text>
       </TouchableOpacity>
+
+      <Text style={styles.loginFooter}>
+        HYROX+ PERFORMANCE SYSTEM
+      </Text>
+    </ScrollView>
+  );
+}
+
+// CARREGAMENTO DA SESSÃO
+
+function LoadingScreen() {
+  return (
+    <View style={styles.loadingContainer}>
+      <Text style={styles.logo}>
+        HYROX<Text style={styles.logoPlus}>+</Text>
+      </Text>
+
+      <ActivityIndicator size="large" color="#A855F7" />
+
+      <Text style={styles.loadingText}>
+        CHECKING ATHLETE SESSION...
+      </Text>
     </View>
   );
 }
 
+// NAVEGAÇÃO PROTEGIDA
+
 function AppNavigator() {
+  const { athlete, loading } = useAthlete();
+
+  if (loading) {
+    return <LoadingScreen />;
+  }
+
   return (
     <NavigationContainer>
       <Stack.Navigator
-        initialRouteName="Home"
+        initialRouteName={athlete ? 'Home' : 'Login'}
         screenOptions={{
           headerStyle: {
             backgroundColor: '#101014',
@@ -433,69 +525,77 @@ function AppNavigator() {
           },
         }}
       >
-        <Stack.Screen
-          name="Home"
-          component={HomeScreen}
-          options={{ headerShown: false }}
-        />
+        {athlete ? (
+          <>
+            <Stack.Screen
+              name="Home"
+              component={HomeScreen}
+              options={{ headerShown: false }}
+            />
 
-        <Stack.Screen
-          name="Login"
-          component={LoginScreen}
-          options={{ title: 'Login' }}
-        />
+            <Stack.Screen
+              name="Profile"
+              component={ProfileScreen}
+              options={{ title: 'Athlete Profile' }}
+            />
 
-        <Stack.Screen
-          name="Register"
-          component={RegisterScreen}
-          options={{ title: 'Create Account' }}
-        />
+            <Stack.Screen
+              name="Training"
+              component={TrainingScreen}
+              options={{ title: 'Training Session' }}
+            />
 
-        <Stack.Screen
-          name="Profile"
-          component={ProfileScreen}
-          options={{ title: 'Athlete Profile' }}
-        />
+            <Stack.Screen
+              name="History"
+              component={HistoryScreen}
+              options={{ title: 'Workout History' }}
+            />
 
-        <Stack.Screen
-          name="Training"
-          component={TrainingScreen}
-          options={{ title: 'Training Session' }}
-        />
+            <Stack.Screen
+              name="Analytics"
+              component={AnalyticsScreen}
+              options={{ title: 'Performance Analytics' }}
+            />
 
-        <Stack.Screen
-          name="History"
-          component={HistoryScreen}
-          options={{ title: 'Workout History' }}
-        />
+            <Stack.Screen
+              name="Comparison"
+              component={ComparisonScreen}
+              options={{ title: 'Workout Comparison' }}
+            />
 
-        <Stack.Screen
-          name="Analytics"
-          component={AnalyticsScreen}
-          options={{ title: 'Performance Analytics' }}
-        />
+            <Stack.Screen
+              name="Goals"
+              component={GoalsScreen}
+              options={{ title: 'Athlete Goals' }}
+            />
 
-        <Stack.Screen
-          name="Comparison"
-          component={ComparisonScreen}
-          options={{ title: 'Workout Comparison' }}
-        />
+            <Stack.Screen
+              name="Progress"
+              component={ProgressScreen}
+              options={{ title: 'Athlete Progress' }}
+            />
+          </>
+        ) : (
+          <>
+            <Stack.Screen
+              name="Login"
+              component={LoginScreen}
+              options={{ headerShown: false }}
+            />
 
-        <Stack.Screen
-          name="Goals"
-          component={GoalsScreen}
-          options={{ title: 'Athlete Goals' }}
-        />
-
-        <Stack.Screen
-          name="Progress"
-          component={ProgressScreen}
-          options={{ title: 'Athlete Progress' }}
-        />
+            <Stack.Screen
+              name="Register"
+              component={RegisterScreen}
+              options={{ title: 'Create Account' }}
+            />
+          </>
+        )}
       </Stack.Navigator>
     </NavigationContainer>
   );
 }
+
+// APP PRINCIPAL
 
 export default function App() {
   return (
@@ -754,12 +854,15 @@ const styles = StyleSheet.create({
   loginContainer: {
     flex: 1,
     backgroundColor: '#101014',
+  },
+  loginContent: {
+    flexGrow: 1,
     justifyContent: 'center',
     padding: 25,
   },
   loginTitle: {
     color: '#FFFFFF',
-    fontSize: 20,
+    fontSize: 25,
     fontWeight: '900',
     marginTop: 35,
   },
@@ -767,7 +870,23 @@ const styles = StyleSheet.create({
     color: '#85858F',
     fontSize: 13,
     marginTop: 10,
-    marginBottom: 30,
+    marginBottom: 25,
+  },
+  loginLabel: {
+    color: '#A855F7',
+    fontSize: 11,
+    fontWeight: '900',
+    marginBottom: 9,
+    marginTop: 18,
+  },
+  loginInput: {
+    backgroundColor: '#1B1B23',
+    borderWidth: 1,
+    borderColor: '#292934',
+    borderRadius: 10,
+    padding: 16,
+    color: '#FFFFFF',
+    fontSize: 15,
   },
   secondaryButton: {
     borderWidth: 1,
@@ -775,10 +894,33 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     padding: 17,
     alignItems: 'center',
+    marginTop: 5,
   },
   secondaryButtonText: {
     color: '#C084FC',
     fontSize: 12,
     fontWeight: 'bold',
+  },
+  loginFooter: {
+    color: '#55555F',
+    fontSize: 9,
+    letterSpacing: 2,
+    textAlign: 'center',
+    marginTop: 45,
+  },
+  loadingContainer: {
+    flex: 1,
+    backgroundColor: '#101014',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  loadingText: {
+    color: '#85858F',
+    fontSize: 10,
+    letterSpacing: 2,
+    marginTop: 20,
+  },
+  disabledButton: {
+    opacity: 0.6,
   },
 });
