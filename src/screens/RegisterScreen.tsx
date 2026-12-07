@@ -1,5 +1,6 @@
 
 import React, { useState } from 'react';
+
 import {
   View,
   Text,
@@ -13,7 +14,7 @@ import {
 import { useAthlete } from '../context/AthleteContext';
 
 export default function RegisterScreen({ navigation }: any) {
-  const { saveAthlete } = useAthlete();
+  const { registerAthlete } = useAthlete();
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -31,17 +32,26 @@ export default function RegisterScreen({ navigation }: any) {
       !weight.trim() ||
       !height.trim()
     ) {
-      Alert.alert('Missing information', 'Please fill in all fields.');
+      Alert.alert(
+        'Missing information',
+        'Please fill in all fields.'
+      );
       return;
     }
 
     if (!email.includes('@')) {
-      Alert.alert('Invalid email', 'Please enter a valid email address.');
+      Alert.alert(
+        'Invalid email',
+        'Please enter a valid email address.'
+      );
       return;
     }
 
     if (password.length < 6) {
-      Alert.alert('Weak password', 'Password must have at least 6 characters.');
+      Alert.alert(
+        'Weak password',
+        'Password must have at least 6 characters.'
+      );
       return;
     }
 
@@ -53,7 +63,10 @@ export default function RegisterScreen({ navigation }: any) {
       weightNumber <= 0 ||
       weightNumber > 500
     ) {
-      Alert.alert('Invalid weight', 'Enter a valid weight in kg.');
+      Alert.alert(
+        'Invalid weight',
+        'Enter a valid weight in kg.'
+      );
       return;
     }
 
@@ -62,24 +75,45 @@ export default function RegisterScreen({ navigation }: any) {
       heightNumber <= 0 ||
       heightNumber > 300
     ) {
-      Alert.alert('Invalid height', 'Enter a valid height in cm.');
+      Alert.alert(
+        'Invalid height',
+        'Enter a valid height in cm.'
+      );
       return;
     }
 
     setSaving(true);
 
     try {
-      await saveAthlete({
-        name: name.trim(),
-        email: email.trim().toLowerCase(),
-        weight: weightNumber.toString(),
-        height: heightNumber.toString(),
-        category,
-      });
+      const result = await registerAthlete(
+        {
+          name: name.trim(),
+          email: email.trim().toLowerCase(),
+          weight: weightNumber.toString(),
+          height: heightNumber.toString(),
+          category,
+        },
+        password
+      );
+
+      if (result.needsEmailConfirmation) {
+        Alert.alert(
+          'Confirm your email',
+          'Your account has been created. Please check your email and confirm your address before logging in.',
+          [
+            {
+              text: 'Continue',
+              onPress: () => navigation.navigate('Login'),
+            },
+          ]
+        );
+
+        return;
+      }
 
       Alert.alert(
         'Registration complete!',
-        'Your athlete profile has been saved.',
+        'Your HYROX+ athlete account has been created.',
         [
           {
             text: 'Continue',
@@ -87,8 +121,14 @@ export default function RegisterScreen({ navigation }: any) {
           },
         ]
       );
-    } catch (error) {
-      Alert.alert('Error', 'Could not save your registration.');
+    } catch (error: any) {
+      console.error('Registration error:', error);
+
+      Alert.alert(
+        'Registration error',
+        error?.message ||
+          'Could not create your account. Please try again.'
+      );
     } finally {
       setSaving(false);
     }
@@ -186,16 +226,21 @@ export default function RegisterScreen({ navigation }: any) {
       </View>
 
       <TouchableOpacity
-        style={[styles.submitButton, saving && styles.disabledButton]}
+        style={[
+          styles.submitButton,
+          saving && styles.disabledButton,
+        ]}
         onPress={handleRegister}
         disabled={saving}
       >
         <Text style={styles.submitText}>
-          {saving ? 'SAVING...' : 'CREATE ATHLETE PROFILE'}
+          {saving ? 'CREATING ACCOUNT...' : 'CREATE ATHLETE PROFILE'}
         </Text>
       </TouchableOpacity>
 
-      <TouchableOpacity onPress={() => navigation.navigate('Login')}>
+      <TouchableOpacity
+        onPress={() => navigation.navigate('Login')}
+      >
         <Text style={styles.loginText}>
           ALREADY HAVE AN ACCOUNT? LOGIN
         </Text>
